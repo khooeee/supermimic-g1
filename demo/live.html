@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G1, live</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #ffffff; --ink: #191919; --muted: #666666; --line: #d0d0d0; --recording: #257de0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #191919; --ink: #efefef; --muted: #9c9c9c; --line: #4a4a4a; --recording: #338ced;
+    }
+  }
+  body {
+    margin: 0 auto; padding: 24px 20px; max-width: 1080px;
+    background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, sans-serif;
+  }
+  h1 { margin: 0; font-size: 22px; }
+  p { margin: 4px 0 16px; color: var(--muted); }
+  b { color: var(--recording); }
+  img { display: block; width: 100%; aspect-ratio: 2; border-radius: 8px; cursor: grab; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+  label { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  label.wide { flex: 1 1 100%; }
+  input[type="range"] { flex: 1; min-width: 120px; }
+  input { accent-color: var(--recording); }
+  button {
+    padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px;
+    background: transparent; color: inherit; font: inherit; cursor: pointer;
+  }
+  #status { margin-top: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<h1>G1, live</h1>
+<p>The silver robot is the trained controller in the real simulator. The <b>blue</b> one is the
+recording it copies. Push the robot with the buttons or arrow keys. Drag the picture to look around.</p>
+<img id="view" src="/pictures" alt="The robot walking beside the recording" draggable="false">
+<div class="controls">
+  <label class="wide">Moment <input id="seconds" type="range" min="0" max="1" step="1" value="0"></label>
+  <button data-push="0,1">Push ↑</button>
+  <button data-push="0,-1">Push ↓</button>
+  <button data-push="-1,0">Push ←</button>
+  <button data-push="1,0">Push →</button>
+  <label><input id="overlay" type="checkbox"> Same spot</label>
+</div>
+<div id="status">Connecting</div>
+<script>
+const find = (id) => document.getElementById(id);
+const slider = find("seconds"), view = find("view");
+const keys = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+let sliding = false, dragFrom = null, stopped = false;
+
+function send(change) {
+  fetch("/control", { method: "POST", body: JSON.stringify(change) });
+}
+
+for (const button of document.querySelectorAll("[data-push]")) {
+  button.addEventListener("click", () => send({ push: button.dataset.push.split(",").map(Number) }));
+}
+document.addEventListener("keydown", (event) => {
+  if (event.target === slider || !keys[event.key]) return; // there the arrows move the slider
+  event.preventDefault();
+  send({ push: keys[event.key] });
+});
+find("overlay").addEventListener("change", (event) => send({ overlay: event.target.checked }));
+slider.addEventListener("input", () => (sliding = true));
+slider.addEventListener("change", () => {
+  sliding = false;
+  send({ seconds: Number(slider.value) });
+});
+view.addEventListener("pointerdown", (event) => {
+  dragFrom = event.clientX;
+  view.setPointerCapture(event.pointerId);
+});
+view.addEventListener("pointermove", (event) => {
+  if (dragFrom === null || Math.abs(event.clientX - dragFrom) < 4) return;
+  send({ turn: (dragFrom - event.clientX) / 4 });
+  dragFrom = event.clientX;
+});
+view.addEventListener("pointerup", () => (dragFrom = null));
+
+setInterval(async () => {
+  try {
+    const { seconds, length, falls } = await (await fetch("/status")).json();
+    if (stopped) view.src = `/pictures?${Date.now()}`; // it was started again
+    stopped = false;
+    slider.max = Math.floor(length);
+    if (!sliding) slider.value = seconds;
+    find("status").textContent =
+      `${seconds.toFixed(0)} of ${length.toFixed(0)} seconds. Falls: ${falls}`;
+  } catch {
+    stopped = true;
+    find("status").textContent = "Stopped. Run scripts/watch.py to start it again.";
+  }
+}, 250);
+</script>
+</body>
+</html>
