@@ -1,6 +1,6 @@
 # SuperMimic G1
 
-[SuperMimic](https://arxiv.org/abs/2610.28480) trains a humanoid robot's controller inside a learned copy of the simulator. This repo tries the method on the paper's own robot, the Unitree G1 with 29 motors, copying one recorded walk instead of the paper's 40 recordings, and then a dance. It compares the method with PPO, the usual trial-and-error method. It follows [supermimic-walker](https://github.com/khooeee/supermimic-walker) and [supermimic-cartpole](https://github.com/khooeee/supermimic-cartpole), which explains the idea.
+[SuperMimic](https://arxiv.org/abs/2610.28480) trains a humanoid robot's controller inside a learned copy of the simulator. This repo tries the method on the paper's own robot, the Unitree G1 with 29 motors, copying one recorded walk instead of the paper's 40 recordings, and then two dances. It compares the method with PPO, the usual trial-and-error method. It follows [supermimic-walker](https://github.com/khooeee/supermimic-walker) and [supermimic-cartpole](https://github.com/khooeee/supermimic-cartpole), which explains the idea.
 
 It trains on a laptop, in the simulator only. Nothing here was tried on a real robot.
 
@@ -45,18 +45,21 @@ Score is the share of the best possible reward over 10 seconds in MuJoCo, on 256
 
 The larger world model was level with the smaller one at the same point, and each of its rounds takes more work. The settings in bold were used for the comparison. PPO couldn't walk yet when its trials ended, so they may not have found its best settings for a full hour.
 
-## A harder recording: a dance
+## Harder recordings: two dances
 
-The same settings, trained from scratch on a 2.2-minute dance (`dance1_subject2`). The dancer stays on their feet, but the joints move about three times as fast as in the walk, and there are a few small jumps.
+The same settings, trained from scratch on two dances:
 
-| | Dance (1 run) | Walk (3 runs) |
-|---|---|---|
-| Score | 0.903 | 0.974, 0.973, 0.974 |
-| Falls within 10 seconds | none | none |
-| Body parts off by, on average | 4.5 cm | 3.4, 3.5, 3.4 cm |
-| Finished the whole recording | 64 of 64 robots | 64, 64, 64 of 64 robots |
+- **Upright dance (`dance1_subject2`, 2.2 minutes):** the dancer stays on their feet, but the joints move about three times as fast as in the walk, with a few small jumps.
+- **Floor dance (`dance2_subject4`, 3.8 minutes):** mostly on the feet, except at 0:58 the dancer drops to the floor, rolls nearly upside down, and gets back up by 1:02.
 
-It copies the dance less exactly than the walk, but it doesn't fall. It got the same number of training rounds as the walk, and its score had nearly stopped rising by the end. This is a single run of SuperMimic. PPO wasn't trained on the dance, so it says nothing about how the two compare there.
+| | Upright dance (1 run) | Floor dance (1 run) | Walk (3 runs) |
+|---|---|---|---|
+| Score | 0.903 | 0.888 | 0.974, 0.973, 0.974 |
+| Falls within 10 seconds | none | 0.4% | none |
+| Body parts off by, on average | 4.5 cm | 5.0 cm | 3.4, 3.5, 3.4 cm |
+| Finished the whole recording | 64 of 64 robots | 58 of 64 robots | 64, 64, 64 of 64 robots |
+
+Both got the same number of training rounds as the walk (8,353), and neither score was still rising much by the end. On the floor dance, 63 of 64 robots got past the floor roll (1 fell right after at 1:03, and 5 fell at 2:45); started just before the move (0:52 to 1:06), all 64 went down to the floor and got back up. Each is a single run of SuperMimic. PPO wasn't trained on either dance, so this says nothing about how the two compare there.
 
 ## Run it
 
@@ -67,8 +70,9 @@ uv run python scripts/whole_walk.py runs/mine.pt             # can it finish the
 uv run python scripts/compare.py --minutes 60                # all 6 runs, about 6 hours
 uv run python scripts/plot.py                                # redraw the chart
 
-# the dance, for as many rounds as each run of the comparison
+# either dance, for as many rounds as each run of the comparison
 uv run python scripts/train.py supermimic --rounds 8353 --name dance --set clip=dance1_subject2
+uv run python scripts/train.py supermimic --rounds 8353 --name floor-dance --set clip=dance2_subject4
 ```
 
 The first run with a recording downloads it, and `watch.py` downloads the robot's shell. Needs a Mac with Apple silicon. Change `device` in `src/supermimic_g1/config.py` to run elsewhere.
@@ -85,4 +89,4 @@ The first run with a recording downloads it, and `watch.py` downloads the robot'
 
 The code is [MIT](LICENSE). The robot model in `src/supermimic_g1/g1/` comes from [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) under its own [BSD-3 license](src/supermimic_g1/g1/LICENSE).
 
-The recordings aren't included. They are `walk1_subject1` and `dance1_subject2` from the [LAFAN1 dataset](https://github.com/ubisoft/ubisoft-laforge-animation-dataset), [converted to this robot by Unitree](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset). LAFAN1 is CC BY-NC-ND 4.0: no commercial use, and no sharing of changed versions. That is why there are no trained controllers or animations here either.
+The recordings aren't included. They are `walk1_subject1`, `dance1_subject2` and `dance2_subject4` from the [LAFAN1 dataset](https://github.com/ubisoft/ubisoft-laforge-animation-dataset), [converted to this robot by Unitree](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset). LAFAN1 is CC BY-NC-ND 4.0: no commercial use, and no sharing of changed versions. That is why there are no trained controllers or animations here either.
